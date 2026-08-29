@@ -2,7 +2,19 @@
 
 IRTOOLS is a clean-room Android utility application. It has no login or license key, stores its data locally, and does not contain Synex code or native libraries.
 
-Version 1.1.0 adds **Automation Lab**, a self-contained Auto Game simulation for learning and testing scanner, task-runner, JavaScript bridge, and radar-status flows. It only operates on the local demo arena bundled with IRTOOLS.
+Version 1.2.0 adds **URL Automation**, an embedded browser with URL input, live H5/canvas/iframe detection, lobby/game/account-state classification, Bind Assist, and an opt-in action runner for authorized pages. External pages remain scan-only unless the page owner explicitly adds `<meta name="irtools-authorized" content="true">`.
+
+For a page you own, the optional clean-room hooks are:
+
+```html
+<meta name="irtools-authorized" content="true">
+<section data-irtools-screen="lobby">...</section>
+<main data-irtools-screen="game">...</main>
+<input data-irtools-bind type="email">
+<button data-irtools-action="collect">Collect</button>
+```
+
+The detector also recognizes common H5 canvases, game iframes/frameworks, lobby text, login forms, and bind/account text without these hooks. Custom selectors can be supplied by the owned page through `window.IRTOOLS_CONFIG`.
 
 ## Build on GitHub
 

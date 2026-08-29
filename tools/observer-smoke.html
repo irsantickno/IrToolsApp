@@ -1,0 +1,39 @@
+<!doctype html>
+<html data-irtools-authorized="true">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>IRTOOLS Detector Smoke Test</title>
+</head>
+<body>
+  <section data-irtools-screen="lobby">Lobby - pilih game</section>
+  <a href="https://example.com/h5/game-room">Launch H5 game</a>
+  <main data-irtools-screen="game"><canvas width="100" height="100"></canvas></main>
+  <p>Bind account</p>
+  <input data-irtools-bind type="email">
+  <button id="collect" data-irtools-action="collect">Collect</button>
+  <pre id="result">waiting</pre>
+  <script>
+    window.IRToolsObserver = {
+      onSnapshot(payload) { document.getElementById('result').textContent = payload; },
+      onEvent() {}
+    };
+  </script>
+  <script src="../app/src/main/assets/page-observer.js"></script>
+  <script>
+    let clicks = 0;
+    document.getElementById('collect').addEventListener('click', () => clicks++);
+    window.IRPageObserver.start();
+    setTimeout(() => {
+      const result = document.getElementById('result');
+      result.dataset.bind = window.IRPageObserver.assistBind();
+      result.dataset.auto = window.IRPageObserver.toggleAuthorizedAuto();
+    }, 100);
+    setTimeout(() => {
+      const result = document.getElementById('result');
+      result.dataset.clicks = String(clicks);
+      result.dataset.stop = window.IRPageObserver.toggleAuthorizedAuto();
+    }, 1000);
+  </script>
+</body>
+</html>

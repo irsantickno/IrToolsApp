@@ -29,7 +29,7 @@
 
   function scanAndAct() {
     ticks++;
-    const target = document.querySelector('[data-irt-action="collect"]');
+    const target = document.querySelector('[data-irtools-action="collect"]');
     if (!target || target.disabled) {
       report('WAITING', 'target belum tersedia');
       return;

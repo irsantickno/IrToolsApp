@@ -6,34 +6,52 @@
   <title>IRTOOLS Detector Smoke Test</title>
 </head>
 <body>
-  <section data-irtools-screen="lobby">Lobby - pilih game</section>
-  <a href="https://example.com/h5/game-room">Launch H5 game</a>
-  <main data-irtools-screen="game"><canvas width="100" height="100"></canvas></main>
-  <p>Bind account</p>
-  <input data-irtools-bind type="email">
-  <button id="collect" data-irtools-action="collect">Collect</button>
+  <section id="lobby" data-irtools-screen="lobby">
+    <a href="https://example.com/h5/game-room">Launch H5 game</a>
+    <div id="bind"><p>Bind account</p><input data-irtools-bind type="email"></div>
+    <button id="bind-done">Confirm bind</button>
+    <button id="game-card" data-game-name="Sweet Bonanza">Sweet Bonanza</button>
+    <button id="enter" style="display:none">Masuk Game</button>
+  </section>
+  <main id="game" data-irtools-screen="game" style="display:none">
+    <canvas width="100" height="100"></canvas>
+    <button id="collect" data-irtools-action="collect">Collect</button>
+  </main>
   <pre id="result">waiting</pre>
   <script>
+    const events = [];
     window.IRToolsObserver = {
       onSnapshot(payload) { document.getElementById('result').textContent = payload; },
-      onEvent() {}
+      onEvent(state, detail) {
+        events.push(state + ':' + detail);
+        document.getElementById('result').dataset.events = events.join('|');
+      }
     };
   </script>
   <script src="../app/src/main/assets/page-observer.js"></script>
   <script>
-    let clicks = 0;
-    document.getElementById('collect').addEventListener('click', () => clicks++);
+    document.getElementById('game-card').addEventListener('click', () => {
+      document.getElementById('enter').style.display = 'inline-block';
+    });
+    document.getElementById('enter').addEventListener('click', () => {
+      document.getElementById('lobby').style.display = 'none';
+      document.getElementById('game').style.display = 'block';
+    });
+    document.getElementById('bind-done').addEventListener('click', () => {
+      document.getElementById('bind').innerHTML = '<p>Account bound</p>';
+      document.getElementById('bind-done').remove();
+    });
     window.IRPageObserver.start();
     setTimeout(() => {
       const result = document.getElementById('result');
       result.dataset.bind = window.IRPageObserver.assistBind();
-      result.dataset.auto = window.IRPageObserver.toggleAuthorizedAuto();
+      result.dataset.flow = window.IRPageObserver.startFlow('Sweet Bonanza');
     }, 100);
+    setTimeout(() => document.getElementById('bind-done')?.click(), 450);
     setTimeout(() => {
       const result = document.getElementById('result');
-      result.dataset.clicks = String(clicks);
-      result.dataset.stop = window.IRPageObserver.toggleAuthorizedAuto();
-    }, 1000);
+      result.dataset.gameVisible = String(document.getElementById('game').style.display === 'block');
+    }, 4500);
   </script>
 </body>
 </html>

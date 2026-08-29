@@ -8,6 +8,12 @@
   let debounceTimer = null;
   let intervalTimer = null;
   let actionTimer = null;
+  let flowTimer = null;
+  let flowState = 'IDLE';
+  let flowGame = '';
+  let flowStartedAt = 0;
+  let flowStateAt = 0;
+  let flowAttempts = 0;
   let lastSnapshot = '';
 
   const defaults = {
@@ -41,7 +47,7 @@
 
   function visible(element) {
     if (!element) return false;
-    const style = getComputedStyle(element);
+    const style = element.ownerDocument.defaultView.getComputedStyle(element);
     const rect = element.getBoundingClientRect();
     return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
   }
@@ -224,11 +230,204 @@
     return JSON.stringify({ok: true, running: true, message: 'Auto Action berjalan pada halaman berizin.'});
   }
 
+  function emitFlow(state, detail) {
+    try { bridge?.onEvent?.(state, detail); } catch (_) {}
+  }
+
+  function setFlowState(state, detail) {
+    if (flowState === state) return;
+    flowState = state;
+    flowStateAt = Date.now();
+    flowAttempts = 0;
+    emitFlow('FLOW_' + state, detail);
+  }
+
+  function allDocuments() {
+    const docs = [document];
+    for (let index = 0; index < docs.length && docs.length < 12; index++) {
+      try {
+        docs[index].querySelectorAll('iframe').forEach(frame => {
+          try {
+            if (frame.contentDocument && !docs.includes(frame.contentDocument)) docs.push(frame.contentDocument);
+          } catch (_) {}
+        });
+      } catch (_) {}
+    }
+    return docs;
+  }
+
+  function elementLabel(element) {
+    const image = element.querySelector?.('img');
+    return [
+      element.dataset?.gameName, element.innerText, element.textContent,
+      element.getAttribute?.('aria-label'), element.getAttribute?.('title'),
+      image?.alt, image?.title
+    ].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+
+  function clickableCandidates(doc) {
+    const selector = [
+      '[data-game-name]', '[data-irtools-game]', '.game-card', '[class*="game-card"]',
+      '[class*="game-item"]', 'button', 'a[href]', '[role="button"]', '[onclick]'
+    ].join(',');
+    try {
+      return Array.from(doc.querySelectorAll(selector)).filter(visible);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function findGameElement(name) {
+    const wanted = name.toLowerCase().replace(/\s+/g, ' ').trim();
+    if (!wanted) return null;
+    const matches = [];
+    allDocuments().forEach(doc => {
+      clickableCandidates(doc).forEach(element => {
+        const label = elementLabel(element);
+        if (label.includes(wanted)) matches.push({element, label});
+      });
+    });
+    matches.sort((a, b) => a.label.length - b.label.length);
+    return matches[0]?.element || null;
+  }
+
+  function findEnterElement() {
+    const pattern = /\b(main sekarang|masuk game|enter game|play now|launch game|mulai game|buka game)\b/i;
+    const matches = [];
+    allDocuments().forEach(doc => {
+      clickableCandidates(doc).forEach(element => {
+        const label = elementLabel(element);
+        if (pattern.test(label)) matches.push({element, label});
+      });
+    });
+    matches.sort((a, b) => a.label.length - b.label.length);
+    return matches[0]?.element || null;
+  }
+
+  function clickFlowElement(element, label) {
+    if (!element) return false;
+    try {
+      element.scrollIntoView({behavior: 'smooth', block: 'center'});
+      element.style.outline = '3px solid #58f28b';
+      element.style.outlineOffset = '3px';
+      element.click();
+      emitFlow('FLOW_ACTION', label);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function finishFlow(detail) {
+    if (flowTimer) clearInterval(flowTimer);
+    flowTimer = null;
+    flowState = 'DONE';
+    emitFlow('FLOW_DONE', detail);
+  }
+
+  function failFlow(detail) {
+    if (flowTimer) clearInterval(flowTimer);
+    flowTimer = null;
+    flowState = 'ERROR';
+    emitFlow('FLOW_ERROR', detail);
+  }
+
+  function tickFlow() {
+    const now = Date.now();
+    if (now - flowStartedAt > 90000) {
+      failFlow('timeout 90 detik pada state ' + flowState);
+      return;
+    }
+
+    const state = snapshot();
+    if (state.game && flowState !== 'WAIT_LOBBY') {
+      finishFlow('game terdeteksi dan watcher aktif');
+      return;
+    }
+
+    if (flowState === 'WAIT_LOBBY') {
+      if (state.game) {
+        finishFlow('sudah berada di dalam game');
+        return;
+      }
+      const gameElement = findGameElement(flowGame);
+      if (state.lobby || gameElement) {
+        if (state.account === 'BIND') {
+          assistBind();
+          setFlowState('BIND_REQUIRED', 'form bind ditemukan; lengkapi dan kirim secara manual');
+        } else {
+          setFlowState('SELECT_GAME', 'lobby siap; mencari ' + flowGame);
+        }
+      }
+      return;
+    }
+
+    if (flowState === 'BIND_REQUIRED') {
+      if (state.account !== 'BIND') {
+        setFlowState('SELECT_GAME', 'bind selesai atau dilewati; mencari ' + flowGame);
+      }
+      return;
+    }
+
+    if (flowState === 'SELECT_GAME') {
+      const gameElement = findGameElement(flowGame);
+      if (gameElement && clickFlowElement(gameElement, 'pilih game: ' + flowGame)) {
+        setFlowState('ENTER_GAME', 'game dipilih; menunggu tombol masuk');
+        return;
+      }
+      flowAttempts++;
+      if (flowAttempts % 3 === 0) window.scrollBy({top: Math.max(240, innerHeight * 0.65), behavior: 'smooth'});
+      if (now - flowStateAt > 24000) failFlow('game "' + flowGame + '" tidak ditemukan di lobby');
+      return;
+    }
+
+    if (flowState === 'ENTER_GAME') {
+      if (now - flowStateAt < 900) return;
+      const enterElement = findEnterElement();
+      if (enterElement && clickFlowElement(enterElement, 'klik tombol masuk game')) {
+        setFlowState('WAIT_GAME', 'menunggu canvas/iframe game');
+        return;
+      }
+      if (now - flowStateAt > 12000) {
+        setFlowState('WAIT_GAME', 'tombol masuk tidak terpisah; menunggu game terbuka');
+      }
+      return;
+    }
+
+    if (flowState === 'WAIT_GAME' && now - flowStateAt > 30000) {
+      failFlow('game belum terdeteksi setelah tombol masuk diklik');
+    }
+  }
+
+  function startFlow(gameName) {
+    stopFlow();
+    flowGame = String(gameName || '').trim();
+    if (!flowGame) return JSON.stringify({ok: false, running: false, message: 'Nama game masih kosong.'});
+    flowStartedAt = Date.now();
+    flowState = 'IDLE';
+    setFlowState('WAIT_LOBBY', 'menunggu lobby dan status bind');
+    tickFlow();
+    flowTimer = setInterval(tickFlow, 900);
+    return JSON.stringify({ok: true, running: true, message: 'Flow aktif untuk game: ' + flowGame});
+  }
+
+  function stopFlow() {
+    if (flowTimer) clearInterval(flowTimer);
+    flowTimer = null;
+    if (flowState !== 'IDLE') emitFlow('FLOW_STOPPED', 'runner dihentikan');
+    flowState = 'IDLE';
+    return true;
+  }
+
   function destroy() {
     stop();
+    stopFlow();
     if (actionTimer) clearInterval(actionTimer);
     actionTimer = null;
   }
 
-  window.IRPageObserver = {start, stop, snapshot, assistBind, toggleAuthorizedAuto, destroy};
+  window.IRPageObserver = {
+    start, stop, snapshot, assistBind, toggleAuthorizedAuto,
+    startFlow, stopFlow, destroy
+  };
 })();

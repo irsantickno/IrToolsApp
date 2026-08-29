@@ -39,6 +39,7 @@ public final class AutomationActivity extends Activity {
 
     private WebView browser;
     private EditText addressInput;
+    private EditText gameInput;
     private TextView pageStatus;
     private TextView detectorStatus;
     private Button scanButton;
@@ -47,7 +48,8 @@ public final class AutomationActivity extends Activity {
     private Button bindButton;
     private boolean pageReady;
     private boolean scanRunning = true;
-    private boolean authorizedAutoRunning;
+    private boolean flowRunning;
+    private String selectedGame = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -84,7 +86,10 @@ public final class AutomationActivity extends Activity {
         header.addView(titleBox, new LinearLayout.LayoutParams(0, -2, 1));
 
         Button demoButton = makeButton("DEMO", false);
-        demoButton.setOnClickListener(view -> browser.loadUrl(DEMO_URL));
+        demoButton.setOnClickListener(view -> {
+            gameInput.setText("Sweet Bonanza");
+            browser.loadUrl(DEMO_URL);
+        });
         header.addView(demoButton, new LinearLayout.LayoutParams(dp(68), dp(42)));
         root.addView(header, new LinearLayout.LayoutParams(-1, dp(58)));
 
@@ -127,6 +132,19 @@ public final class AutomationActivity extends Activity {
         detectorStatus.setBackgroundColor(Color.rgb(7, 13, 9));
         root.addView(detectorStatus, new LinearLayout.LayoutParams(-1, dp(38)));
 
+        LinearLayout gameBar = row(dp(8), Gravity.CENTER_VERTICAL);
+        gameBar.setBackgroundColor(Color.rgb(7, 13, 9));
+        gameInput = new EditText(this);
+        gameInput.setSingleLine(true);
+        gameInput.setHint("Nama game yang dipilih...");
+        gameInput.setTextColor(Color.WHITE);
+        gameInput.setHintTextColor(Color.rgb(92, 108, 97));
+        gameInput.setTextSize(11);
+        gameInput.setPadding(dp(12), 0, dp(12), 0);
+        gameInput.setBackgroundColor(Color.rgb(14, 24, 17));
+        gameBar.addView(gameInput, new LinearLayout.LayoutParams(-1, dp(42)));
+        root.addView(gameBar, new LinearLayout.LayoutParams(-1, dp(56)));
+
         browser = new WebView(this);
         browser.setBackgroundColor(COLOR_BG);
         browser.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -136,11 +154,11 @@ public final class AutomationActivity extends Activity {
         controls.setBackgroundColor(COLOR_PANEL);
         scanButton = makeButton("SCAN: ON", true);
         h5Button = makeButton("OPEN H5", false);
-        autoButton = makeButton("AUTO ACTION", false);
+        autoButton = makeButton("RUN FLOW", false);
         bindButton = makeButton("BIND ASSIST", false);
         scanButton.setOnClickListener(view -> toggleScan());
         h5Button.setOnClickListener(view -> openDetectedH5());
-        autoButton.setOnClickListener(view -> toggleAuthorizedAuto());
+        autoButton.setOnClickListener(view -> toggleFlow());
         bindButton.setOnClickListener(view -> assistBind());
         controls.addView(scanButton, weightedButtonParams(false));
         controls.addView(h5Button, weightedButtonParams(true));
@@ -217,7 +235,6 @@ public final class AutomationActivity extends Activity {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 pageReady = false;
-                authorizedAutoRunning = false;
                 setControlsEnabled(false);
                 addressInput.setText(url);
                 detectorStatus.setText("H5: ...   LOBBY: ...   GAME: ...   ACCOUNT: ...");
@@ -243,6 +260,7 @@ public final class AutomationActivity extends Activity {
                 pageStatus.setText("Page ready • detector disuntikkan");
                 setControlsEnabled(true);
                 injectObserver();
+                if (flowRunning) browser.postDelayed(() -> startFlowInPage(false), 650);
             }
 
             @Override
@@ -293,19 +311,46 @@ public final class AutomationActivity extends Activity {
         pageStatus.setText(scanRunning ? "Auto detector aktif" : "Auto detector dijeda");
     }
 
-    private void toggleAuthorizedAuto() {
+    private void toggleFlow() {
         if (!pageReady) return;
+        if (flowRunning) {
+            flowRunning = false;
+            browser.evaluateJavascript("window.IRPageObserver&&window.IRPageObserver.stopFlow();", null);
+            autoButton.setText("RUN FLOW");
+            pageStatus.setText("FLOW_STOPPED • dihentikan pengguna");
+            return;
+        }
+
+        selectedGame = gameInput.getText().toString().trim();
+        if (selectedGame.isEmpty()) {
+            Toast.makeText(this, "Isi nama game yang ingin dipilih.", Toast.LENGTH_SHORT).show();
+            gameInput.requestFocus();
+            return;
+        }
+        flowRunning = true;
+        autoButton.setText("STOP FLOW");
+        startFlowInPage(true);
+    }
+
+    private void startFlowInPage(boolean showToast) {
+        if (!pageReady || !flowRunning) return;
+        String gameJson = JSONObject.quote(selectedGame);
         browser.evaluateJavascript(
-            "window.IRPageObserver?window.IRPageObserver.toggleAuthorizedAuto():JSON.stringify({ok:false,message:'observer belum siap'})",
+            "window.IRPageObserver?window.IRPageObserver.startFlow(" + gameJson + "):JSON.stringify({ok:false,message:'observer belum siap'})",
             value -> {
                 String decoded = decodeJavascriptString(value);
                 try {
                     JSONObject result = new JSONObject(decoded);
-                    authorizedAutoRunning = result.optBoolean("running", false);
-                    autoButton.setText(authorizedAutoRunning ? "STOP ACTION" : "AUTO ACTION");
-                    Toast.makeText(this, result.optString("message", "Selesai"), Toast.LENGTH_SHORT).show();
+                    boolean started = result.optBoolean("running", false);
+                    if (!started) {
+                        flowRunning = false;
+                        autoButton.setText("RUN FLOW");
+                    }
+                    if (showToast) Toast.makeText(this, result.optString("message", "Flow dimulai"), Toast.LENGTH_SHORT).show();
                 } catch (JSONException error) {
-                    Toast.makeText(this, "Respons automation belum valid.", Toast.LENGTH_SHORT).show();
+                    flowRunning = false;
+                    autoButton.setText("RUN FLOW");
+                    Toast.makeText(this, "Respons flow belum valid.", Toast.LENGTH_SHORT).show();
                 }
             }
         );
@@ -353,6 +398,7 @@ public final class AutomationActivity extends Activity {
 
     private void setControlsEnabled(boolean enabled) {
         scanButton.setEnabled(enabled);
+        gameInput.setEnabled(enabled);
         h5Button.setEnabled(false);
         autoButton.setEnabled(enabled);
         bindButton.setEnabled(enabled);
@@ -407,7 +453,16 @@ public final class AutomationActivity extends Activity {
 
         @JavascriptInterface
         public void onEvent(String state, String detail) {
-            runOnUiThread(() -> pageStatus.setText(state + " • " + detail));
+            runOnUiThread(() -> {
+                pageStatus.setText(state + " • " + detail);
+                if ("FLOW_DONE".equals(state) || "FLOW_ERROR".equals(state)) {
+                    flowRunning = false;
+                    autoButton.setText("RUN FLOW");
+                }
+                if ("FLOW_BIND_REQUIRED".equals(state)) {
+                    Toast.makeText(AutomationActivity.this, "Lengkapi bind lalu flow akan lanjut otomatis.", Toast.LENGTH_LONG).show();
+                }
+            });
         }
 
         @JavascriptInterface
@@ -445,15 +500,11 @@ public final class AutomationActivity extends Activity {
             detectorStatus.setTextColor(h5 || lobby || game ? COLOR_ACCENT : COLOR_MUTED);
             h5Button.setTag(h5Url);
             h5Button.setEnabled(!h5Url.isEmpty());
-            bindButton.setEnabled(data.optInt("bindFields", 0) > 0);
-            autoButton.setEnabled(authorized);
-            if (!authorized) {
-                authorizedAutoRunning = false;
-                autoButton.setText("AUTO ACTION");
-            }
-            pageStatus.setText(
+            bindButton.setEnabled(data.optInt("bindFields", 0) > 0 || "BIND".equals(account));
+            autoButton.setEnabled(pageReady);
+            if (!flowRunning) pageStatus.setText(
                 data.optString("title", "Page") +
-                (authorized ? " • authorized automation" : " • scan-only")
+                (authorized ? " • authorized actions" : " • detector ready")
             );
         } catch (JSONException error) {
             pageStatus.setText("Snapshot detector rusak");

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#050806">
+  <title>IRTOOLS</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">IR</div>
+        <div><strong>IRTOOLS</strong><span>LOCAL TOOLKIT</span></div>
+      </div>
+      <div class="status-pill"><i></i> READY</div>
+    </header>
+
+    <main>
+      <section class="page active" id="page-home">
+        <div class="hero panel">
+          <div>
+            <span class="eyebrow">WORKSPACE / LOCAL</span>
+            <h1>Semua alat.<br><em>Satu tempat.</em></h1>
+            <p>Toolkit pribadi yang cepat, lokal, dan langsung siap tanpa akun atau key.</p>
+          </div>
+          <button class="primary" data-nav="tools">Buka tools <span>→</span></button>
+        </div>
+
+        <div class="section-title"><div><span>OVERVIEW</span><h2>Status sistem</h2></div><button class="text-button" id="refresh-overview">Refresh</button></div>
+        <div class="stats-grid">
+          <article class="stat panel"><span>TOOLS</span><strong>8</strong><small>siap digunakan</small></article>
+          <article class="stat panel"><span>AKTIVITAS</span><strong id="activity-count">0</strong><small>tersimpan lokal</small></article>
+          <article class="stat panel accent"><span>AKSES</span><strong>OPEN</strong><small>tanpa login</small></article>
+        </div>
+
+        <div class="section-title"><div><span>QUICK ACCESS</span><h2>Akses cepat</h2></div></div>
+        <div class="quick-grid">
+          <button class="quick panel" data-tool="json"><b>{ }</b><span>JSON<br>Formatter</span></button>
+          <button class="quick panel" data-tool="notes"><b>✎</b><span>Catatan<br>Lokal</span></button>
+          <button class="quick panel" data-tool="password"><b>•••</b><span>Password<br>Generator</span></button>
+          <button class="quick panel" data-tool="url"><b>↗</b><span>URL<br>Inspector</span></button>
+        </div>
+
+        <div class="section-title"><div><span>RECENT</span><h2>Aktivitas terakhir</h2></div><button class="text-button" data-nav="activity">Lihat semua</button></div>
+        <div class="activity-preview panel" id="activity-preview"></div>
+      </section>
+
+      <section class="page" id="page-tools">
+        <div class="page-heading"><span class="eyebrow">TOOLBOX</span><h1>Pilih alat</h1><p>Utilitas harian yang berjalan langsung di perangkat.</p></div>
+        <label class="search"><span>⌕</span><input id="tool-search" placeholder="Cari tool..."></label>
+        <div class="tools-grid" id="tools-grid">
+          <button class="tool-card panel" data-tool="json" data-name="json formatter validator"><i>{ }</i><div><strong>JSON Formatter</strong><span>Format, validasi, dan minify JSON</span></div><b>→</b></button>
+          <button class="tool-card panel" data-tool="text" data-name="text toolkit huruf kata"><i>Aa</i><div><strong>Text Toolkit</strong><span>Ubah huruf dan hitung teks</span></div><b>→</b></button>
+          <button class="tool-card panel" data-tool="base64" data-name="base64 encode decode"><i>B64</i><div><strong>Base64</strong><span>Encode atau decode teks</span></div><b>→</b></button>
+          <button class="tool-card panel" data-tool="uuid" data-name="uuid generator id"><i>#</i><div><strong>UUID Generator</strong><span>Buat identifier unik secara lokal</span></div><b>→</b></button>
+          <button class="tool-card panel" data-tool="password" data-name="password generator sandi"><i>••</i><div><strong>Password Generator</strong><span>Buat password acak yang kuat</span></div><b>→</b></button>
+          <button class="tool-card panel" data-tool="url" data-name="url inspector link domain"><i>↗</i><div><strong>URL Inspector</strong><span>Bedah komponen sebuah URL</span></div><b>→</b></button>
+          <button class="tool-card panel" data-tool="time" data-name="timestamp time tanggal waktu"><i>◷</i><div><strong>Time Converter</strong><span>Konversi waktu dan Unix timestamp</span></div><b>→</b></button>
+          <button class="tool-card panel" data-tool="notes" data-name="notes catatan lokal"><i>✎</i><div><strong>Catatan Lokal</strong><span>Simpan catatan di perangkat</span></div><b>→</b></button>
+        </div>
+      </section>
+
+      <section class="page" id="page-activity">
+        <div class="page-heading"><span class="eyebrow">LOCAL LOG</span><h1>Aktivitas</h1><p>Riwayat penggunaan hanya tersimpan di perangkat ini.</p></div>
+        <div class="row-actions"><button class="secondary" id="export-log">Salin ringkasan</button><button class="danger" id="clear-log">Hapus riwayat</button></div>
+        <div class="activity-list panel" id="activity-list"></div>
+      </section>
+
+      <section class="page" id="page-settings">
+        <div class="page-heading"><span class="eyebrow">PREFERENCES</span><h1>Pengaturan</h1><p>Atur tampilan dan data lokal IRTOOLS.</p></div>
+        <div class="setting-group panel">
+          <div><strong>Warna aksen</strong><span>Pilih warna antarmuka.</span></div>
+          <div class="themes">
+            <button class="theme active" data-theme="green" aria-label="Hijau"></button>
+            <button class="theme cyan" data-theme="cyan" aria-label="Cyan"></button>
+            <button class="theme violet" data-theme="violet" aria-label="Ungu"></button>
+          </div>
+        </div>
+        <div class="setting-group panel">
+          <div><strong>Data lokal</strong><span>Catatan, preferensi, dan aktivitas.</span></div>
+          <button class="danger" id="clear-all">Reset semua</button>
+        </div>
+        <div class="about panel"><div class="brand-mark large">IR</div><h2>IRTOOLS</h2><p>Clean-room local toolkit</p><span>Version 1.0.0</span></div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="active" data-nav="home"><i>⌂</i><span>Home</span></button>
+      <button data-nav="tools"><i>⌘</i><span>Tools</span></button>
+      <button data-nav="activity"><i>◷</i><span>Aktivitas</span></button>
+      <button data-nav="settings"><i>⚙</i><span>Setelan</span></button>
+    </nav>
+  </div>
+
+  <div class="modal" id="tool-modal" aria-hidden="true">
+    <div class="modal-backdrop" data-close></div>
+    <section class="modal-sheet">
+      <header><div><span class="eyebrow" id="modal-kicker">LOCAL TOOL</span><h2 id="modal-title">Tool</h2></div><button class="close" data-close>×</button></header>
+      <div id="modal-content"></div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
+

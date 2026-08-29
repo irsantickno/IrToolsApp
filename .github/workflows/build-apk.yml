@@ -31,17 +31,34 @@ jobs:
           gradle-version: "8.11.1"
 
       - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          fi
+
+          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
+            echo "sdkmanager was not found under $SDK_ROOT" >&2
+            exit 1
+          fi
+
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build debug APK
         run: gradle :app:assembleDebug --stacktrace
 
       - name: Prepare artifact
+        shell: bash
         run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/IRTOOLS-v1.0.1-debug.apk
           sha256sum dist/IRTOOLS-v1.0.1-debug.apk > dist/IRTOOLS-v1.0.1-debug.apk.sha256
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/IRTOOLS-v1.0.1-debug.apk
+          "$SDK_ROOT/build-tools/35.0.0/apksigner" verify --verbose dist/IRTOOLS-v1.0.1-debug.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -50,4 +67,3 @@ jobs:
           path: dist/*
           if-no-files-found: error
           retention-days: 30
-

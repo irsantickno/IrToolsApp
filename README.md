@@ -2,6 +2,8 @@
 
 IRTOOLS is a clean-room Android utility application. It has no login or license key, stores its data locally, and does not contain Synex code or native libraries.
 
+Version 1.1.0 adds **Automation Lab**, a self-contained Auto Game simulation for learning and testing scanner, task-runner, JavaScript bridge, and radar-status flows. It only operates on the local demo arena bundled with IRTOOLS.
+
 ## Build on GitHub
 
 1. Open the **Actions** tab.
